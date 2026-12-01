@@ -112,14 +112,19 @@ export class YouTubeSource implements MediaSource {
 
   async resolveMediaUrl(metadata: MediaMetadata): Promise<string> {
     const endpoint = `${BACKEND_URL}/resolve?url=${encodeURIComponent(metadata.sourceUrl)}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 150000);
     let res: Response;
     try {
-      res = await fetch(endpoint);
-    } catch {
+      res = await fetch(endpoint, { signal: controller.signal });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
       throw new ResolutionError(
         this.id,
-        `Cannot reach the resolver backend at ${BACKEND_URL}. Start it with "npm run backend".`,
+        `Cannot reach the resolver backend at ${BACKEND_URL}: ${reason}`,
       );
+    } finally {
+      clearTimeout(timeout);
     }
     if (!res.ok) {
       let message = `Resolver backend returned ${res.status}`;
