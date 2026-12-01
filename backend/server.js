@@ -192,7 +192,7 @@ async function ensureCore() {
 
 function resolveUrl(ytDlpPath, targetUrl) {
   return new Promise((resolve, reject) => {
-    const args = ['-f', 'bestaudio', '--no-playlist', '-g', targetUrl];
+    const args = ['--js-runtimes', 'node', '-f', 'bestaudio', '--no-playlist', '-g', targetUrl];
     const proc = spawn(ytDlpPath, args, { windowsHide: true });
     let stdout = '';
     let stderr = '';
@@ -213,7 +213,13 @@ function resolveUrl(ytDlpPath, targetUrl) {
         if (stderr.trim()) console.error('yt-dlp stderr:', stderr.trim());
         if (stdout.trim()) console.error('yt-dlp stdout:', stdout.trim());
         console.error('yt-dlp exit code:', code);
-        return reject(new Error('Resolver returned no media'));
+        let message = 'Resolver returned no media';
+        const e = stderr.toLowerCase();
+        if (e.includes('429') || e.includes('too many requests')) message = 'YouTube rate limit (HTTP 429); retry later';
+        else if (e.includes('sign in to confirm you') || e.includes('not a bot')) message = 'YouTube requires bot verification; cannot be bypassed';
+        else if (e.includes('no supported javascript runtime') || e.includes('javascript runtime')) message = 'Missing JavaScript runtime for yt-dlp';
+        else if (e.includes('video unavailable') || e.includes('private video')) message = 'Video unavailable';
+        return reject(new Error(message));
       }
       const url = stdout
         .split(/\r?\n/)
@@ -356,8 +362,15 @@ const server = http.createServer(async (req, res) => {
       const mediaUrl = await resolveUrl(ytDlpPath, target);
       return sendJson(res, 200, { url: mediaUrl });
      } catch (err) {
-       console.error('resolve error:', err && err.message);
-       return fail(res, 502, 'Resolution failed');
+       const message = (err && err.message) || 'Resolution failed';
+       let status = 502;
+       if (/rate limit/i.test(message)) status = 429;
+       else if (/bot verification/i.test(message)) status = 403;
+       else if (/Missing JavaScript runtime/i.test(message)) status = 503;
+       else if (/unavailable/i.test(message)) status = 404;
+       else if (/Failed to run resolver/i.test(message)) status = 500;
+       console.error('resolve error:', message);
+       return fail(res, status, message);
      }
   }
 
