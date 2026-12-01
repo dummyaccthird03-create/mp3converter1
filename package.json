@@ -1,0 +1,38 @@
+{
+  "name": "mp3-converter",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@types/react-native": "0.73.0",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.15",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.33",
+    "expo-sharing": "~58.0.24",
+    "expo-sqlite": "~58.0.18",
+    "expo-status-bar": "~58.0.5",
+    "lucide-react-native": "^1.81.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "backend": "node backend/server.js",
+    "lint": "expo lint"
+  },
+  "private": true
+}
