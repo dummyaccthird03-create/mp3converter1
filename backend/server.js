@@ -12,10 +12,11 @@ const BIN_DIR = path.join(__dirname, 'bin');
 const FFMPEG_DIR = path.join(__dirname, 'ffmpeg');
 
 const YTDLP_BIN = IS_WIN ? 'yt-dlp.exe' : 'yt-dlp';
+const YTDLP_ASSET = IS_WIN ? 'yt-dlp.exe' : 'yt-dlp_linux';
 const YTDLP_PATH = path.join(BIN_DIR, YTDLP_BIN);
 const YTDLP_URL =
   process.env.YTDLP_URL ||
-  `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${YTDLP_BIN}`;
+  `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${YTDLP_ASSET}`;
 
 const FFMPEG_CORE_BASE =
   process.env.FFMPEG_CORE_BASE ||
@@ -201,14 +202,17 @@ function resolveUrl(ytDlpPath, targetUrl) {
     }, RESOLVE_TIMEOUT_MS);
     proc.stdout.on('data', (d) => (stdout += d.toString()));
     proc.stderr.on('data', (d) => (stderr += d.toString()));
-    proc.on('error', () => {
+    proc.on('error', (err) => {
       clearTimeout(timer);
+      console.error('yt-dlp spawn error:', err && err.message);
       reject(new Error('Failed to run resolver'));
     });
     proc.on('close', (code) => {
       clearTimeout(timer);
       if (code !== 0) {
         if (stderr.trim()) console.error('yt-dlp stderr:', stderr.trim());
+        if (stdout.trim()) console.error('yt-dlp stdout:', stdout.trim());
+        console.error('yt-dlp exit code:', code);
         return reject(new Error('Resolver returned no media'));
       }
       const url = stdout
@@ -351,9 +355,10 @@ const server = http.createServer(async (req, res) => {
       const ytDlpPath = await ensureYtDlp();
       const mediaUrl = await resolveUrl(ytDlpPath, target);
       return sendJson(res, 200, { url: mediaUrl });
-    } catch {
-      return fail(res, 502, 'Resolution failed');
-    }
+     } catch (err) {
+       console.error('resolve error:', err && err.message);
+       return fail(res, 502, 'Resolution failed');
+     }
   }
 
   if (url.pathname === '/stream') {
