@@ -53,15 +53,23 @@ const BLOCK_LIST = new net.BlockList();
 
 function setCors(req, res) {
   const origin = req.headers.origin;
-  let allow = '*';
-  if (ALLOW_ORIGINS[0] !== '*') {
-    allow = origin && ALLOW_ORIGINS.includes(origin) ? origin : ALLOW_ORIGINS[0];
+  const isWildcard = ALLOW_ORIGINS[0] === '*';
+  const isAllowed = origin && ALLOW_ORIGINS.includes(origin);
+
+  if (isWildcard) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  } else if (isAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  } else {
+    return false;
   }
-  res.setHeader('Access-Control-Allow-Origin', allow);
+
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type, Accept, Authorization');
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+  return true;
 }
 
 function sendJson(res, status, body) {
@@ -311,10 +319,17 @@ async function proxyStream(req, res, targetUrl, redirects = 0, attempt = 0) {
 }
 
 const server = http.createServer(async (req, res) => {
-  setCors(req, res);
+  const corsOk = setCors(req, res);
   if (req.method === 'OPTIONS') {
+    if (!corsOk) {
+      res.statusCode = 403;
+      return res.end('Forbidden');
+    }
     res.statusCode = 204;
     return res.end();
+  }
+  if (!corsOk) {
+    return fail(res, 403, 'Origin not allowed');
   }
 
   let url;
